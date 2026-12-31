@@ -1,4 +1,8 @@
-from sudoku_solver_tim.puzzle import Puzzle
+import json
+
+import pytest
+
+from sudoku_solver_tim import Puzzle, Step, SudokuError
 
 
 def test_puzzle_class():
@@ -45,3 +49,102 @@ def test_puzzle_from_string():
     ]
     puzzle = Puzzle.from_string(string)
     assert puzzle.grid == grid
+
+
+STRING = (
+    "2.48........7.5....13.....9..7.......26....3.3...26.4...9..845.87.....16....6.2.."
+)
+
+
+def test_puzzle_string_round_trip():
+    rows = "\n".join(STRING[i : i + 9] for i in range(0, 81, 9))
+    assert Puzzle.from_string(rows).to_string() == STRING
+    assert Puzzle.from_string(STRING.replace(".", "0")).to_string() == STRING
+
+
+@pytest.mark.parametrize("string", ["", STRING[:-1], STRING + "1", "x" + STRING[1:]])
+def test_puzzle_from_bad_string(string):
+    with pytest.raises(SudokuError):
+        Puzzle.from_string(string)
+
+
+def test_puzzle_rejects_a_bad_grid():
+    with pytest.raises(SudokuError, match="9 rows"):
+        Puzzle([[0] * 9] * 8)
+    with pytest.raises(SudokuError, match="digit from 0 to 9"):
+        Puzzle([[10] + [0] * 8] + [[0] * 9] * 8)
+    with pytest.raises(SudokuError, match="5 appears twice in row 1"):
+        Puzzle([[5, 0, 0, 0, 0, 0, 0, 0, 5]] + [[0] * 9] * 8)
+    with pytest.raises(SudokuError, match="No digit fits in r1c9"):
+        Puzzle([[1, 2, 3, 4, 5, 6, 7, 8, 0], [0] * 8 + [9]] + [[0] * 9] * 7)
+
+
+def test_puzzle_does_not_change_the_grid_it_was_given():
+    grid = [[0] * 9 for _ in range(9)]
+    puzzle = Puzzle(grid)
+    grid[0][0] = 5
+    assert puzzle.grid[0][0] == 0
+    assert puzzle.solution is not None and not puzzle.has_unique_solution
+
+
+def test_puzzle_solution():
+    puzzle = Puzzle.from_string(STRING)
+    assert puzzle.has_unique_solution
+    assert puzzle.solution is not None
+    assert puzzle.solve()
+    assert puzzle.grid == puzzle.solution
+
+
+def test_puzzle_without_a_solution():
+    """The two empty cells of row 1 both need a 9."""
+    rows = ["1234567.."] + ["........."] * 8
+    rows[3] = ".......8."
+    rows[6] = "........8"
+    puzzle = Puzzle.from_string("".join(rows))
+
+    assert puzzle.solution is None
+    assert not puzzle.has_unique_solution
+    with pytest.raises(SudokuError):
+        puzzle.solve()
+
+
+def test_puzzle_as_text():
+    text = str(Puzzle.from_string(STRING))
+    assert text.splitlines()[1] == "┃ 2 · 4 │ 8 · · │ · · · ┃"
+    assert len(text.splitlines()) == 13
+
+
+def test_next_step_explains_without_changing_the_puzzle():
+    puzzle = Puzzle.from_string(STRING)
+
+    step = puzzle.next_step()
+
+    assert isinstance(step, Step)
+    assert step.technique == "Single Candidate"
+    ((row, column, digit),) = step.placements
+    assert puzzle.solution is not None and puzzle.solution[row][column] == digit
+    assert puzzle.to_string() == STRING
+    assert json.loads(json.dumps(step.to_dict()))["placements"] == [
+        [row, column, digit]
+    ]
+    assert str(step).startswith("Single Candidate: ")
+
+
+def test_solve_step_makes_one_move():
+    puzzle = Puzzle.from_string(STRING)
+
+    step = puzzle.solve_step()
+
+    assert step is not None
+    assert sum(a != b for a, b in zip(puzzle.to_string(), STRING)) == 1
+    assert puzzle.strategies_used == {step.technique}
+
+
+def test_steps_lead_to_the_solution():
+    puzzle = Puzzle.from_string(STRING)
+
+    steps = list(puzzle.steps())
+
+    assert puzzle.is_solved()
+    assert sum(len(step.placements) for step in steps) == STRING.count(".")
+    assert puzzle.solve_step() is None

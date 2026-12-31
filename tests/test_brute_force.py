@@ -1,26 +1,8 @@
-from sudoku_solver_tim.puzzle import Puzzle
-from sudoku_solver_tim.strategies.master.brute_force import brute_force
-
-import json
-import os
 import pytest
 
-
-def read_from_json(filename):
-    with open(filename, "r") as f:
-        return json.load(f)
-
-
-def read_all_json_files_in_directory(directory):
-    examples = []
-    for filename in os.listdir(directory):
-        if filename.endswith(".json"):
-            filepath = os.path.join(directory, filename)
-            examples.extend(read_from_json(filepath))
-    return examples
-
-
-EXAMPLES = read_all_json_files_in_directory("tests/fixtures")
+from sudoku_solver_tim.puzzle import Puzzle
+from sudoku_solver_tim.strategies import brute_force
+from tests.helpers import SITE_EXAMPLES
 
 
 def test_one_brute_force_example():
@@ -54,7 +36,10 @@ N_PUZZLE_TO_TEST = 10
 
 @pytest.mark.parametrize(
     "strategies, puzzle, url",
-    [(ex["strategies"], ex["puzzle"], ex["url"]) for ex in EXAMPLES[:N_PUZZLE_TO_TEST]],
+    [
+        (ex["strategies"], ex["puzzle"], ex["url"])
+        for ex in SITE_EXAMPLES[:N_PUZZLE_TO_TEST]
+    ],
 )
 def test_brute_force(strategies, puzzle, url):
     """

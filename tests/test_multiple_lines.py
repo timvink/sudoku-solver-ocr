@@ -1,7 +1,5 @@
 from sudoku_solver_tim.puzzle import Puzzle
-from sudoku_solver_tim.strategies.medium.multiple_lines import multiple_lines
-from sudoku_solver_tim.strategies.medium.double_pairs import double_pairs
-from sudoku_solver_tim.strategies import STRATEGIES
+from sudoku_solver_tim.strategies import STRATEGIES, double_pairs, multiple_lines
 
 
 def test_multiple_lines():
@@ -63,11 +61,7 @@ def test_multiple_lines():
     ]
     puzzle = Puzzle(grid)
     # solve everything until we get to the multiple lines strategy
-    strategies = []
-    for strategy in STRATEGIES:
-        if strategy.__name__ == "multiple_lines":
-            break
-        strategies.append(strategy)
+    strategies = STRATEGIES[: STRATEGIES.index(multiple_lines)]
     assert puzzle.solve(strategies=strategies) is False, "Puzzle should not be solved"
 
     status_before = []
@@ -77,7 +71,8 @@ def test_multiple_lines():
                 f"cell r{cell.row_id + 1}c{cell.col_id + 1}: {cell.markup}"
             )
 
-    assert puzzle.solve_step() is True, "Puzzle should make progress"
+    step = puzzle.solve_step()
+    assert step is not None and step.technique == "Multiple Lines"
 
     status_after = []
     for cell in puzzle.cells:

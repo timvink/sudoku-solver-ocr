@@ -1,6 +1,5 @@
 from sudoku_solver_tim.puzzle import Puzzle
-from sudoku_solver_tim.strategies.master.x_wings import x_wings
-import logging
+from sudoku_solver_tim.strategies import x_wings
 
 
 def test_x_wings():
@@ -8,9 +7,6 @@ def test_x_wings():
     Test cases for X-Wings strategy.
     Examples from https://www.sudokuoftheday.com/techniques/x-wings
     """
-    # Enable debug logging
-    logging.basicConfig(level=logging.DEBUG)
-
     # Example from https://www.sudokuoftheday.com/techniques/x-wings
     grid = [
         [9, 0, 0, 0, 5, 1, 7, 3, 0],

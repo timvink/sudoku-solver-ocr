@@ -1,12 +1,4 @@
-import os
-import logging
+from sudoku_solver_tim.puzzle import Puzzle, SudokuError
+from sudoku_solver_tim.step import Step
 
-# Configure logging based on environment variable
-logging.basicConfig(
-    level=os.environ.get("LOGLEVEL", "INFO").upper(),
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-)
-
-from sudoku_solver_tim.puzzle import Puzzle
-
-__all__ = ["Puzzle"]
+__all__ = ["Puzzle", "Step", "SudokuError"]

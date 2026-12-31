@@ -1,6 +1,5 @@
 from sudoku_solver_tim.puzzle import Puzzle
-from sudoku_solver_tim.strategies.master.swordfish import swordfish
-import logging
+from sudoku_solver_tim.strategies import swordfish
 
 
 def test_swordfish():
@@ -8,9 +7,6 @@ def test_swordfish():
     Test cases for Swordfish strategy.
     Examples from https://www.sudokuoftheday.com/techniques/swordfish
     """
-    # Enable debug logging
-    logging.basicConfig(level=logging.DEBUG)
-
     # Example from https://www.sudokuoftheday.com/techniques/swordfish
     grid = [
         [1, 9, 5, 3, 6, 7, 2, 4, 8],
