@@ -211,8 +211,9 @@ def test_a_failed_reading_is_forgotten(monkeypatch):
     async def ask_and_leave():
         request = asyncio.create_task(server.read_once(JPEG, ".jpg", fresh=False))
         await asyncio.sleep(0)
+        (reading,) = server._reading.values()
         request.cancel()
-        await asyncio.sleep(0.03)
+        await asyncio.wait([reading])
         return dict(server._reading), dict(server._scans)
 
     monkeypatch.setattr(server, "read_photo", read_photo)
