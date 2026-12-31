@@ -1,1 +1,120 @@
-[]
+[
+    {
+        "url": "https://www.sudokuoftheday.com/dailypuzzles/2026-12-28/beginner",
+        "strategies": [
+            "Single Candidate"
+        ],
+        "puzzle": [
+            [0, 0, 0, 7, 2, 4, 0, 3, 5],
+            [3, 2, 7, 1, 5, 9, 0, 4, 0],
+            [0, 0, 0, 0, 0, 6, 0, 2, 7],
+            [2, 1, 0, 0, 0, 0, 0, 0, 9],
+            [0, 0, 5, 0, 1, 0, 3, 0, 0],
+            [6, 0, 0, 0, 0, 0, 0, 7, 1],
+            [8, 5, 0, 4, 0, 0, 0, 0, 0],
+            [0, 9, 0, 6, 3, 5, 7, 8, 2],
+            [7, 3, 0, 2, 9, 8, 0, 0, 0]
+        ]
+    },
+    {
+        "url": "https://www.sudokuoftheday.com/dailypuzzles/2026-12-28/easy",
+        "strategies": [
+            "Single Position",
+            "Single Candidate"
+        ],
+        "puzzle": [
+            [6, 0, 0, 4, 0, 0, 0, 0, 9],
+            [5, 4, 0, 3, 6, 0, 0, 8, 0],
+            [0, 0, 0, 9, 0, 0, 5, 4, 6],
+            [0, 0, 4, 0, 0, 0, 0, 0, 0],
+            [9, 1, 0, 5, 0, 6, 0, 2, 4],
+            [0, 0, 0, 0, 0, 0, 1, 0, 0],
+            [7, 3, 6, 0, 0, 8, 0, 0, 0],
+            [0, 5, 0, 0, 1, 9, 0, 3, 7],
+            [1, 0, 0, 0, 0, 5, 0, 0, 8]
+        ]
+    },
+    {
+        "url": "https://www.sudokuoftheday.com/dailypuzzles/2026-12-28/medium",
+        "strategies": [
+            "Single Position",
+            "Single Candidate",
+            "Candidate Lines",
+            "Double Pairs"
+        ],
+        "puzzle": [
+            [9, 0, 0, 0, 2, 0, 0, 0, 0],
+            [0, 5, 0, 0, 0, 6, 0, 2, 0],
+            [0, 6, 1, 0, 5, 7, 0, 0, 0],
+            [6, 0, 3, 2, 0, 0, 0, 0, 8],
+            [1, 0, 0, 3, 0, 9, 0, 0, 5],
+            [5, 0, 0, 0, 0, 8, 2, 0, 4],
+            [0, 0, 0, 7, 6, 0, 3, 5, 0],
+            [0, 3, 0, 5, 0, 0, 0, 7, 0],
+            [0, 0, 0, 0, 3, 0, 0, 0, 2]
+        ]
+    },
+    {
+        "url": "https://www.sudokuoftheday.com/dailypuzzles/2026-12-28/tricky",
+        "strategies": [
+            "Single Position",
+            "Single Candidate",
+            "Candidate Lines",
+            "Naked Triples"
+        ],
+        "puzzle": [
+            [6, 0, 0, 8, 2, 0, 1, 7, 0],
+            [0, 0, 0, 7, 0, 0, 8, 0, 3],
+            [0, 0, 0, 0, 0, 6, 5, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0, 9, 8],
+            [0, 8, 0, 0, 4, 0, 0, 2, 0],
+            [3, 4, 0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 5, 3, 0, 0, 0, 0, 0],
+            [8, 0, 3, 0, 0, 7, 0, 0, 0],
+            [0, 7, 2, 0, 8, 1, 0, 0, 5]
+        ]
+    },
+    {
+        "url": "https://www.sudokuoftheday.com/dailypuzzles/2026-12-28/fiendish",
+        "strategies": [
+            "Single Position",
+            "Single Candidate",
+            "Double Pairs",
+            "Multiple Lines",
+            "Hidden Pairs"
+        ],
+        "puzzle": [
+            [0, 0, 1, 0, 0, 9, 0, 0, 2],
+            [0, 3, 4, 5, 7, 0, 0, 0, 0],
+            [2, 0, 9, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 4, 0, 8, 0, 0],
+            [0, 5, 0, 0, 0, 0, 0, 1, 0],
+            [0, 0, 7, 0, 5, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 7, 0, 6],
+            [0, 0, 0, 0, 2, 1, 3, 8, 0],
+            [9, 0, 0, 4, 0, 0, 2, 0, 0]
+        ]
+    },
+    {
+        "url": "https://www.sudokuoftheday.com/dailypuzzles/2026-12-28/diabolical",
+        "strategies": [
+            "Single Position",
+            "Single Candidate",
+            "Candidate Lines",
+            "Multiple Lines",
+            "Naked Triples",
+            "Forcing Chains"
+        ],
+        "puzzle": [
+            [4, 0, 3, 0, 0, 0, 0, 5, 0],
+            [0, 0, 0, 3, 0, 0, 0, 9, 7],
+            [0, 0, 0, 0, 1, 0, 0, 0, 0],
+            [0, 5, 0, 6, 0, 0, 0, 0, 9],
+            [3, 8, 0, 0, 2, 0, 0, 1, 5],
+            [6, 0, 0, 0, 0, 1, 0, 3, 0],
+            [0, 0, 0, 0, 7, 0, 0, 0, 0],
+            [7, 2, 0, 0, 0, 5, 0, 0, 0],
+            [0, 9, 0, 0, 0, 0, 8, 0, 3]
+        ]
+    }
+]

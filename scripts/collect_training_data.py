@@ -1,230 +1,95 @@
 """
-Example usage:
+Collect the daily puzzles of sudokuoftheday.com as test fixtures, with the
+techniques the site says each puzzle needs.
 
-$> uv run scripts/collect_training_data.py
-$> uv run scripts/collect_training_data.py --date YYYY-MM-DD
-
-Run this in a loop for the last 7 days:
-
-```bash
-for i in {0..6}; do
-  date=$(date -d "-$i day" +%Y-%m-%d)
-  uv run scripts/collect_training_data.py --date $date
-done
 ```
-
+uv run scripts/collect_training_data.py [--date YYYY-MM-DD]
+```
 """
 
-import os
-import logging
-from requests.compat import urljoin
 import argparse
-
-# Configure logging based on environment variable
-logging.basicConfig(
-    level=os.environ.get("LOGLEVEL", "INFO").upper(),
-    format="%(asctime)s - %(name)s - %(livename)s - %(message)s",
-)
-
-from datetime import datetime, timedelta
 import json
+import re
+import sys
+from datetime import date
+from pathlib import Path
+from urllib.parse import urljoin
+from xml.etree import ElementTree
 
 import requests
 from bs4 import BeautifulSoup
 
-
-def fetch_sudoku_details(url):
-    # Step 1: Fetch the webpage content
-    response = requests.get(url)
-    soup = BeautifulSoup(response.content, "html.parser")
-
-    # Step 2: Extract the URL of the SVG image from the <img> tag with class "puzzle"
-    img_tag = soup.find("img", class_="puzzle")
-    if img_tag is None:
-        raise ValueError("No image tag with class 'puzzle' found on the page.")
-
-    svg_url = str(img_tag["src"])  # type: ignore
-    if not svg_url.startswith("http"):
-        # If the URL is relative, make it absolute
-        svg_url = urljoin(url, svg_url)
-
-    # Step 3: Fetch the SVG content
-    svg_response = requests.get(svg_url)
-    svg_soup = BeautifulSoup(svg_response.content, "xml")
-
-    # Step 4: Parse the SVG content to extract the Sudoku board
-    sudoku_board = parse_sudoku_svg(svg_soup)
-
-    # Step 5: Extract the list of strategies from the techniques section
-    techniques_div = soup.find("div", class_="techniquelist")
-    strategies = []
-    if techniques_div:
-        strategies = [a.get_text().strip() for a in techniques_div.find_all("a")]  # type: ignore
-
-    return {"url": url, "strategies": strategies, "puzzle": sudoku_board}
+BASE_URL = "https://www.sudokuoftheday.com/dailypuzzles/"
+LEVELS = ["beginner", "easy", "medium", "tricky", "fiendish", "diabolical"]
+FIXTURES = Path(__file__).parent.parent / "tests" / "fixtures"
+TIMEOUT = 30
 
 
-def parse_sudoku_svg(soup):
-    # Initialize an empty 9x9 Sudoku board
-    board = [[0 for _ in range(9)] for _ in range(9)]
+def fetch_sudoku_details(url: str) -> dict:
+    page = requests.get(url, timeout=TIMEOUT)
+    page.raise_for_status()
+    soup = BeautifulSoup(page.content, "html.parser")
 
-    # Find all text elements which contain the numbers
-    text_elements = soup.find_all("text")
+    image = soup.find("img", class_="puzzle")
+    if image is None:
+        raise ValueError(f"No puzzle image on {url}")
+    svg = requests.get(urljoin(url, str(image["src"])), timeout=TIMEOUT)
+    svg.raise_for_status()
 
-    for text in text_elements:
-        x = float(text["x"])
-        y = float(text["y"])
-        value = text.get_text().strip()
+    techniques = soup.find("div", class_="techniquelist")
+    if techniques is None:
+        raise ValueError(f"No list of techniques on {url}")
+    strategies = [a.get_text().strip() for a in techniques.find_all("a")]
 
-        if value.isdigit():
-            value = int(value)
-        else:
-            value = 0  # Treat non-digits as empty cells
+    return {"url": url, "strategies": strategies, "puzzle": parse_sudoku_svg(svg.text)}
 
-        # Determine the row and column based on x and y coordinates
-        col = int((x - 8) / 111)
-        row = int((y - 8) / 111)
 
-        if 0 <= row < 9 and 0 <= col < 9:
-            board[row][col] = value
-
+def parse_sudoku_svg(svg: str) -> list[list[int]]:
+    """Read the digits from the image: cells are 111 wide, after a border of 8."""
+    board = [[0] * 9 for _ in range(9)]
+    for text in ElementTree.fromstring(svg).iter("{http://www.w3.org/2000/svg}text"):
+        value = (text.text or "").strip()
+        column = int((float(text.attrib["x"]) - 8) / 111)
+        row = int((float(text.attrib["y"]) - 8) / 111)
+        if value.isdigit() and 0 <= row < 9 and 0 <= column < 9:
+            board[row][column] = int(value)
+    if not any(any(row) for row in board):
+        raise ValueError("No digits in the puzzle image")
     return board
 
 
-def collect_sudoku_data(days=10):
-    base_url = "https://www.sudokuoftheday.com/dailypuzzles/"
-    levels = ["beginner", "easy", "medium", "tricky", "fiendish", "diabolical"]
-    collected_data = []
-
-    for i in range(days):
-        date = (datetime.now() - timedelta(days=i)).strftime("%Y-%m-%d")
-        for level in levels:
-            url = f"{base_url}{date}/{level}"
-            try:
-                data = fetch_sudoku_details(url)
-                collected_data.append(data)
-            except Exception as e:
-                logging.error(f"Error fetching data for {date} {level}: {e}")
-        import time
-
-        print(f"collected {date}")
-        time.sleep(1)
-
-    return collected_data
-
-
-from _ctypes import PyObj_FromPtr  # see https://stackoverflow.com/a/15012814/355230
-import re
-
-
-class NoIndent(object):
-    """Value wrapper.
-    https://stackoverflow.com/a/42721412"""
-
-    def __init__(self, value):
-        if not isinstance(value, (list, tuple)):
-            raise TypeError("Only lists and tuples can be wrapped")
-        self.value = value
-
-
-class MyEncoder(json.JSONEncoder):
-    # from https://stackoverflow.com/a/42721412
-    FORMAT_SPEC = "@@{}@@"  # Unique string pattern of NoIndent object ids.
-    regex = re.compile(FORMAT_SPEC.format(r"(\d+)"))  # compile(r'@@(\d+)@@')
-
-    def __init__(self, **kwargs):
-        # Keyword arguments to ignore when encoding NoIndent wrapped values.
-        ignore = {"cls", "indent"}
-
-        # Save copy of any keyword argument values needed for use here.
-        self._kwargs = {k: v for k, v in kwargs.items() if k not in ignore}
-        super(MyEncoder, self).__init__(**kwargs)
-
-    def default(self, obj):
-        return (
-            self.FORMAT_SPEC.format(id(obj))
-            if isinstance(obj, NoIndent)
-            else super(MyEncoder, self).default(obj)
-        )
-
-    def iterencode(self, obj, **kwargs):
-        format_spec = self.FORMAT_SPEC  # Local var to expedite access.
-
-        # Replace any marked-up NoIndent wrapped values in the JSON repr
-        # with the json.dumps() of the corresponding wrapped Python object.
-        for encoded in super(MyEncoder, self).iterencode(obj, **kwargs):
-            match = self.regex.search(encoded)
-            if match:
-                id = int(match.group(1))
-                no_indent = PyObj_FromPtr(id)
-                json_repr = json.dumps(no_indent.value, **self._kwargs)
-                # Replace the matched id string with json formatted representation
-                # of the corresponding Python object.
-                encoded = encoded.replace(
-                    '"{}"'.format(format_spec.format(id)), json_repr
-                )
-
-            yield encoded
-
-
-def save_to_json(data, filename):
-    with open(filename, "w") as f:
-        # Reformat the puzzle grid for better readability
-        for puzzle in data:
-            puzzle["puzzle"] = [NoIndent(row) for row in puzzle["puzzle"]]
-
-        # Write the formatted data with only the first level indented
-        json.dump(data, f, cls=MyEncoder, indent=4)
-
-
-def read_from_json(filename):
-    with open(filename, "r") as f:
-        return json.load(f)
-
-
-def main():
-    parser = argparse.ArgumentParser(
-        description="Collect Sudoku training data for a specific date."
+def to_json(examples: list[dict]) -> str:
+    """Indented JSON, with each row of a puzzle on one line."""
+    text = json.dumps(examples, indent=4)
+    return re.sub(
+        r"\[\s+((?:\d,\s+){8}\d)\s+\]",
+        lambda match: "[" + " ".join(match.group(1).split()) + "]",
+        text,
     )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--date",
-        type=str,
-        help="Date in YYYY-MM-DD format. Defaults to today if not specified.",
+        type=date.fromisoformat,
+        default=date.today(),
+        help="the day to collect, as YYYY-MM-DD. Defaults to today.",
     )
-    args = parser.parse_args()
+    day = parser.parse_args().date
 
-    # Determine the date to collect data for
-    if args.date:
+    examples = []
+    for level in LEVELS:
         try:
-            date = datetime.strptime(args.date, "%Y-%m-%d")
-        except ValueError:
-            raise ValueError("Date must be in YYYY-MM-DD format.")
-    else:
-        date = datetime.now()
+            examples.append(fetch_sudoku_details(f"{BASE_URL}{day}/{level}"))
+        except (requests.RequestException, ValueError, ElementTree.ParseError) as error:
+            print(f"{day} {level}: {error}", file=sys.stderr)
+    if not examples:
+        sys.exit(f"No puzzles collected for {day}")
 
-    # Collect data for the specified date
-    data = collect_sudoku_data_for_date(date)
-    filename = f"tests/fixtures/sudoku_data-{date.strftime('%Y-%m-%d')}.json"
-    save_to_json(data, filename)
-
-    print(f"Data collected and saved to {filename}")
-
-
-def collect_sudoku_data_for_date(date):
-    base_url = "https://www.sudokuoftheday.com/dailypuzzles/"
-    levels = ["beginner", "easy", "medium", "tricky", "fiendish", "diabolical"]
-    collected_data = []
-
-    date_str = date.strftime("%Y-%m-%d")
-    for level in levels:
-        url = f"{base_url}{date_str}/{level}"
-        try:
-            data = fetch_sudoku_details(url)
-            collected_data.append(data)
-        except Exception as e:
-            logging.error(f"Error fetching data for {date_str} {level}: {e}")
-
-    return collected_data
+    path = FIXTURES / f"sudoku_data-{day}.json"
+    path.write_text(to_json(examples) + "\n")
+    print(f"Saved {len(examples)} puzzles to {path}")
 
 
 if __name__ == "__main__":
