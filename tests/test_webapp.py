@@ -201,6 +201,26 @@ def test_the_newest_reading_of_a_photo_is_kept(monkeypatch):
     assert asyncio.run(read_then_refresh()) == ("old", "new", "new")
 
 
+def test_a_failed_reading_is_forgotten(monkeypatch):
+    """Also when the request that asked for it went away before it failed."""
+
+    async def read_photo(image, suffix):
+        await asyncio.sleep(0.01)
+        raise ScanError("No sudoku found in this photo")
+
+    async def ask_and_leave():
+        request = asyncio.create_task(server.read_once(JPEG, ".jpg", fresh=False))
+        await asyncio.sleep(0)
+        request.cancel()
+        await asyncio.sleep(0.03)
+        return dict(server._reading), dict(server._scans)
+
+    monkeypatch.setattr(server, "read_photo", read_photo)
+    server._scans.clear()
+
+    assert asyncio.run(ask_and_leave()) == ({}, {})
+
+
 def test_scan_refuses_what_is_not_a_photo(reader):
     assert call("POST", "/api/scan", JPEG, content_type="text/plain")[0] == 415
     assert call("POST", "/api/scan", b"<html>", content_type="image/jpeg")[0] == 415

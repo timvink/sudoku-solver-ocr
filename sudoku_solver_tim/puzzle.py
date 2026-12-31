@@ -74,6 +74,8 @@ class Cell:
         )
 
     def set_solution(self, value: int) -> Cell:
+        if value not in DIGITS:
+            raise SudokuError(f"A cell holds a digit from 1 to 9, not {value!r}")
         if self.value not in (0, value):
             raise SudokuError(f"{self.name} already holds {self.value}")
         for group in self.groups:
@@ -315,9 +317,9 @@ class Puzzle:
         try:
             for _ in self.steps(strategies):
                 pass
+            return self.is_solved()
         except SudokuError:
             return False
-        return self.is_solved()
 
     def is_solved(self) -> bool:
         if not all(c.is_solved for c in self.cells):

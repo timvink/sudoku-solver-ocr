@@ -7,6 +7,7 @@ import hashlib
 import json
 import re
 from collections import OrderedDict
+from functools import partial
 from pathlib import Path
 
 from starlette.applications import Starlette
@@ -71,6 +72,18 @@ async def _read(image: bytes, suffix: str) -> Scan:
         return await read_photo(image, suffix)
 
 
+def _finished(key: str, task: asyncio.Task[Scan]) -> None:
+    """Keep the reading of a photo, unless a newer reading was asked for."""
+    newest = _reading.get(key) is task
+    if newest:
+        del _reading[key]
+    if task.cancelled() or task.exception() is not None or not newest:
+        return
+    _scans[key] = task.result()
+    while len(_scans) > 64:
+        _scans.popitem(last=False)
+
+
 async def read_once(image: bytes, suffix: str, fresh: bool) -> Scan:
     """
     Read a photo, or reuse the reading of the same photo.
@@ -88,19 +101,10 @@ async def read_once(image: bytes, suffix: str, fresh: bool) -> Scan:
     task = None if fresh else _reading.get(key)
     if task is None:
         task = _reading[key] = asyncio.create_task(_read(image, suffix))
-    try:
-        # Shielded: a request that goes away must not stop a reading that
-        # other requests wait for.
-        found = await asyncio.shield(task)
-    finally:
-        newest = _reading.get(key) is task
-        if newest and task.done():
-            del _reading[key]
-    if newest:
-        _scans[key] = found
-        while len(_scans) > 64:
-            _scans.popitem(last=False)
-    return found
+        task.add_done_callback(partial(_finished, key))
+    # Shielded: a request that goes away must not stop a reading that other
+    # requests wait for.
+    return await asyncio.shield(task)
 
 
 async def scan(request: Request) -> Response:

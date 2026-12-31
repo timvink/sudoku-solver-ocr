@@ -116,6 +116,8 @@ def test_a_placed_digit_cannot_be_replaced():
 
     with pytest.raises(SudokuError, match="r1c1 already holds 1"):
         puzzle.cell(0, 0).set_solution(2)
+    with pytest.raises(SudokuError, match="from 1 to 9"):
+        puzzle.cell(0, 1).set_solution(10)
 
 
 def test_puzzle_as_text():

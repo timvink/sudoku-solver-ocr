@@ -29,6 +29,8 @@ const state = {
   abort: null,
   scans: 0, // counts scans, so a cancelled one can tell it is no longer wanted
   revision: 0, // counts boards, so a late answer for an older board is dropped
+  camera: 0, // counts camera sessions, so a cancelled capture is dropped
+  checked: null, // the last board the server analysed, to return to when a correction fails
   photoUrl: "",
   playing: 0,
   selected: -1,
@@ -318,6 +320,7 @@ function celebrate(lastStep) {
 }
 
 async function fixMistakes() {
+  if (state.status !== "mistakes") return;
   const revision = state.revision;
   const wrong = state.mistakes.map(([r, c]) => r * 9 + c);
   for (const i of wrong) cells[i].classList.add("vanish");
@@ -327,7 +330,13 @@ async function fixMistakes() {
   state.mistakes = [];
   state.conflicts = [];
   state.status = "ok";
+  remember();
   paint();
+}
+
+function remember() {
+  const { given, filled, status, steps, mistakes, conflicts } = state;
+  state.checked = { given, filled, status, steps, mistakes, conflicts };
 }
 
 // Loading a puzzle
@@ -345,6 +354,7 @@ function load(analysis) {
     conflicts: analysis.conflicts,
     index: 0,
   });
+  remember();
   $("#card").dataset.key = "";
   grid.classList.remove("done");
   paint();
@@ -436,11 +446,16 @@ async function toJpeg(file) {
 
 async function scanFile(file) {
   if (!file) return;
+  // Opening a large photo takes a moment: drop it when another scan started since.
+  const ticket = ++state.scans;
+  let blob;
   try {
-    scan({ blob: await toJpeg(file) });
+    blob = await toJpeg(file);
   } catch {
-    toast("That file is not a photo I can open");
+    if (ticket === state.scans) toast("That file is not a photo I can open");
+    return;
   }
+  if (ticket === state.scans) scan({ blob });
 }
 
 // Correcting a cell
@@ -495,7 +510,12 @@ async function edit(i, digit) {
     if (!response.ok) throw new Error(analysis.error);
     load(analysis);
   } catch (failure) {
-    if (revision === state.revision) toast(failure.message || "Something went wrong");
+    if (revision !== state.revision) return;
+    // Back to the last board that was checked.
+    Object.assign(state, state.checked, { index: 0 });
+    state.revision++;
+    paint();
+    toast(failure.message || "Something went wrong");
   }
 }
 
@@ -519,6 +539,9 @@ async function openCamera() {
 }
 
 function closeCamera() {
+  state.camera++;
+  $("#shutter").disabled = false;
+  $(".flash").classList.remove("fire");
   video.srcObject?.getTracks().forEach((track) => track.stop());
   video.srcObject = null;
   if (camera.open) camera.close();
@@ -526,6 +549,7 @@ function closeCamera() {
 
 async function takePhoto() {
   if (!video.videoWidth || $("#shutter").disabled) return;
+  const session = state.camera;
   $("#shutter").disabled = true;
   // The viewfinder shows the middle square of the picture: keep that part.
   const side = Math.min(video.videoWidth, video.videoHeight);
@@ -547,9 +571,7 @@ async function takePhoto() {
   $(".flash").classList.add("fire");
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
   await sleep(reducedMotion ? 0 : 260);
-  $(".flash").classList.remove("fire");
-  $("#shutter").disabled = false;
-  if (!camera.open) return; // cancelled while the photo was made
+  if (session !== state.camera) return; // cancelled while the photo was made
   closeCamera();
   scan({ blob });
 }

@@ -20,8 +20,9 @@ def solutions(
     Args:
         grid: 9 rows of 9 digits.
         limit: Stop searching after this many solutions.
-        allowed: The digits each of the 81 cells may hold, as bits: bit 5 set
-            means 5 is allowed. Defaults to every digit.
+        allowed: For each of the 81 cells, the digits it may hold when it
+            is empty, as bits: bit 5 set means 5 is allowed. Defaults to
+            every digit.
     """
     if limit <= 0:
         return []
