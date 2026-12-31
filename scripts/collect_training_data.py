@@ -30,16 +30,15 @@ def fetch_sudoku_details(url: str) -> dict:
     page.raise_for_status()
     soup = BeautifulSoup(page.content, "html.parser")
 
-    image = soup.find("img", class_="puzzle")
+    image = soup.select_one("img.puzzle")
     if image is None:
         raise ValueError(f"No puzzle image on {url}")
     svg = requests.get(urljoin(url, str(image["src"])), timeout=TIMEOUT)
     svg.raise_for_status()
 
-    techniques = soup.find("div", class_="techniquelist")
-    if techniques is None:
+    strategies = [a.get_text().strip() for a in soup.select("div.techniquelist a")]
+    if not strategies:
         raise ValueError(f"No list of techniques on {url}")
-    strategies = [a.get_text().strip() for a in techniques.find_all("a")]
 
     return {"url": url, "strategies": strategies, "puzzle": parse_sudoku_svg(svg.text)}
 

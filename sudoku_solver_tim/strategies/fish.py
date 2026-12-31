@@ -21,18 +21,23 @@ def find_fish(p: Puzzle, size: int) -> Iterator[Step]:
         for base, cover in ((p.rows, p.columns), (p.columns, p.rows)):
             candidates = [(line, line.positions(digit)) for line in base]
             candidates = [
-                (l, cells) for l, cells in candidates if 2 <= len(cells) <= size
+                (line, cells) for line, cells in candidates if 2 <= len(cells) <= size
             ]
             for chosen in combinations(candidates, size):
                 fish = [c for _, cells in chosen for c in cells]
-                cover_lines = [l for l in cover if any(c in l.cells for c in fish)]
+                cover_lines = [
+                    line for line in cover if any(c in line.cells for c in fish)
+                ]
                 if len(cover_lines) != size:
                     continue
                 others = [
-                    c for l in cover_lines for c in l.positions(digit) if c not in fish
+                    c
+                    for line in cover_lines
+                    for c in line.positions(digit)
+                    if c not in fish
                 ]
                 if others:
-                    base_lines = [l for l, _ in chosen]
+                    base_lines = [line for line, _ in chosen]
                     yield Step.build(
                         f"In {name_houses(base_lines)}, {digit} fits only in "
                         f"{name_houses(cover_lines)}, so it leaves the other cells "

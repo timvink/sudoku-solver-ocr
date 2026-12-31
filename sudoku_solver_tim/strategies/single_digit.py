@@ -19,8 +19,8 @@ def find_skyscrapers(p: Puzzle) -> Iterator[Step]:
     """
     for digit in DIGITS:
         for lines, cross in ((p.rows, "column"), (p.columns, "row")):
-            pairs = [(l, l.positions(digit)) for l in lines]
-            pairs = [(l, cells) for l, cells in pairs if len(cells) == 2]
+            pairs = [(line, line.positions(digit)) for line in lines]
+            pairs = [(line, cells) for line, cells in pairs if len(cells) == 2]
             for (line1, cells1), (line2, cells2) in combinations(pairs, 2):
                 for base1, roof1 in (cells1, cells1[::-1]):
                     for base2, roof2 in (cells2, cells2[::-1]):

@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "properties": {
+    "found": { "type": "boolean" },
+    "rows": {
+      "type": "array",
+      "items": { "type": "array", "items": { "type": "integer" } }
+    }
+  },
+  "required": ["found", "rows"],
+  "additionalProperties": false
+}

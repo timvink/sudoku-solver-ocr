@@ -21,6 +21,7 @@ classifiers=[
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
 ]
 
@@ -42,14 +43,25 @@ dev = [
     "requests>=2.32.3",
     "ty>=0.0.13",
 ]
+web = [
+    "starlette>=1.7.0",
+    "uvicorn>=0.54.0",
+]
 
 [tool.ty.environment]
 python-version = "3.12"
 
 [tool.ty.src]
-include = ["sudoku_solver_tim/**/*.py", "tests/**/*.py"]
+include = ["sudoku_solver_tim/**/*.py", "tests/**/*.py", "webapp/**/*.py", "scripts/**/*.py"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["sudoku_solver_tim"]
+
+[tool.hatch.build.targets.sdist]
+include = ["sudoku_solver_tim", "README.md", "LICENSE"]
 
 [tool.uv]
+default-groups = ["dev", "web"]
 # Only resolve releases at least a day old, to give the community time to
 # catch compromised packages before they reach this lockfile.
 exclude-newer = "24 hours"
