@@ -17,6 +17,9 @@ SCHEMA = HERE / "schema.json"
 MODEL = os.environ.get("SUDOKU_CODEX_MODEL")
 EFFORT = os.environ.get("SUDOKU_CODEX_EFFORT", "low")
 TIMEOUT = float(os.environ.get("SUDOKU_CODEX_TIMEOUT", "180"))
+# Codex may read its working directory and what its tools need to run, and
+# write nothing. The home directory of the user stays out of reach.
+READ_ONLY_HERE = '{":minimal"="read",":workspace_roots"="read"}'
 
 
 class ScanError(Exception):
@@ -61,9 +64,9 @@ async def read_photo(image: bytes, suffix: str) -> Scan:
     Ask Codex for the digits in a photo.
 
     Codex runs without the user's own configuration, so without their MCP
-    servers and rules, in a read-only sandbox and in a directory that holds
-    nothing but the photo. Its answer must match `schema.json`, and only
-    digits are taken from it.
+    servers and rules, in a directory that holds nothing but the photo. It
+    cannot write, and cannot read the home directory of the user. Its answer
+    must match `schema.json`, and only digits are taken from it.
 
     Args:
         image: The photo.
@@ -84,7 +87,8 @@ async def read_photo(image: bytes, suffix: str) -> Scan:
             "--ignore-user-config",
             "--ignore-rules",
             "--skip-git-repo-check",
-            *("--sandbox", "read-only"),
+            *("--config", 'default_permissions="photo"'),
+            *("--config", f"permissions.photo.filesystem={READ_ONLY_HERE}"),
             *("--color", "never"),
             *("--cd", workdir),
             *("--output-schema", str(SCHEMA)),

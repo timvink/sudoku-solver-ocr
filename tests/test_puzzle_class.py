@@ -104,8 +104,18 @@ def test_puzzle_without_a_solution():
 
     assert puzzle.solution is None
     assert not puzzle.has_unique_solution
-    with pytest.raises(SudokuError):
-        puzzle.solve()
+    assert not puzzle.solve()
+    with pytest.raises(SudokuError, match="No digit fits"):
+        list(Puzzle.from_string(puzzle.to_string()).steps())
+
+
+def test_a_placed_digit_cannot_be_replaced():
+    puzzle = Puzzle([[0] * 9 for _ in range(9)])
+    puzzle.cell(0, 0).set_solution(1)
+    puzzle.cell(0, 0).set_solution(1)
+
+    with pytest.raises(SudokuError, match="r1c1 already holds 1"):
+        puzzle.cell(0, 0).set_solution(2)
 
 
 def test_puzzle_as_text():

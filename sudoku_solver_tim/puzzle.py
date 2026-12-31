@@ -74,6 +74,8 @@ class Cell:
         )
 
     def set_solution(self, value: int) -> Cell:
+        if self.value not in (0, value):
+            raise SudokuError(f"{self.name} already holds {self.value}")
         for group in self.groups:
             if any(c.value == value for c in group.cells if c is not self):
                 raise SudokuError(f"{value} appears twice in {group.name}")
@@ -289,7 +291,12 @@ class Puzzle:
         return step
 
     def steps(self, strategies: Iterable[Strategy] | None = None) -> Iterator[Step]:
-        """Make one move after another, until the puzzle is solved or stuck."""
+        """
+        Make one move after another, until the puzzle is solved or stuck.
+
+        Raises:
+            SudokuError: A move shows that the puzzle has no solution.
+        """
         chosen = _ordered(strategies)
         while step := self.solve_step(chosen):
             yield step
@@ -302,13 +309,14 @@ class Puzzle:
             strategies: The strategies to choose from. Defaults to all of them.
 
         Returns:
-            Whether the puzzle is solved.
-
-        Raises:
-            SudokuError: The puzzle turns out to have no solution.
+            Whether the puzzle is solved. A puzzle is not solved when the
+            strategies get stuck, or when it has no solution.
         """
-        for _ in self.steps(strategies):
-            pass
+        try:
+            for _ in self.steps(strategies):
+                pass
+        except SudokuError:
+            return False
         return self.is_solved()
 
     def is_solved(self) -> bool:

@@ -42,6 +42,7 @@ class Strategy:
     def __call__(self, p: Puzzle, digits: Iterable[int] | None = None) -> bool:
         """Make every move the technique finds. Returns whether there was one."""
         progress = False
+        digits = None if digits is None else list(digits)
         while step := next(self.find(p, digits), None):
             p.apply(step)
             progress = True

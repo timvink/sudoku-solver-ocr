@@ -157,9 +157,55 @@ def test_scan_reads_a_photo_once(reader):
     assert len(reader) == 2
 
 
+def test_scans_of_one_photo_share_one_reading(monkeypatch):
+    readings = []
+
+    async def read_photo(image, suffix):
+        readings.append(image)
+        await asyncio.sleep(0.01)
+        return Scan(given=GIVEN, filled=EMPTY)
+
+    async def read_twice():
+        return await asyncio.gather(
+            server.read_once(JPEG, ".jpg", fresh=False),
+            server.read_once(JPEG, ".jpg", fresh=False),
+        )
+
+    monkeypatch.setattr(server, "read_photo", read_photo)
+    server._scans.clear()
+
+    assert asyncio.run(read_twice()) == [Scan(given=GIVEN, filled=EMPTY)] * 2
+    assert readings == [JPEG]
+    assert server._reading == {}
+
+
+def test_the_newest_reading_of_a_photo_is_kept(monkeypatch):
+    """A slow reading must not replace the fresh one that was asked for after it."""
+    answers = iter([("old", 0.03), ("new", 0.01)])
+
+    async def read_photo(image, suffix):
+        name, delay = next(answers)
+        await asyncio.sleep(delay)
+        return Scan(given=GIVEN, filled=name)
+
+    async def read_then_refresh():
+        old = asyncio.create_task(server.read_once(JPEG, ".jpg", fresh=False))
+        await asyncio.sleep(0)
+        new = await server.read_once(JPEG, ".jpg", fresh=True)
+        again = await server.read_once(JPEG, ".jpg", fresh=False)
+        return (await old).filled, new.filled, again.filled
+
+    monkeypatch.setattr(server, "read_photo", read_photo)
+    server._scans.clear()
+
+    assert asyncio.run(read_then_refresh()) == ("old", "new", "new")
+
+
 def test_scan_refuses_what_is_not_a_photo(reader):
     assert call("POST", "/api/scan", JPEG, content_type="text/plain")[0] == 415
     assert call("POST", "/api/scan", b"<html>", content_type="image/jpeg")[0] == 415
+    sound = b"RIFF\x00\x00\x00\x00WAVEfmt "
+    assert call("POST", "/api/scan", sound, content_type="image/webp")[0] == 415
     assert call("POST", "/api/scan?example=../../secret")[0] == 404
     too_large = JPEG + bytes(server.MAX_PHOTO_BYTES)
     assert call("POST", "/api/scan", too_large, content_type="image/jpeg")[0] == 413
@@ -184,10 +230,12 @@ def test_solve():
     assert result["solution"] == SOLUTION
 
     assert call("POST", "/api/solve", body, content_type="text/plain")[0] == 415
+    too_large = json.dumps({"given": GIVEN, "filled": EMPTY, "more": "x" * 2000})
     for bad in (
         b"{}",
         b"[]",
         b"nonsense",
+        too_large.encode(),
         json.dumps({"given": "1", "filled": EMPTY}).encode(),
     ):
         assert (

@@ -27,6 +27,9 @@ const state = {
   notes: false,
   source: null, // { blob } or { example }
   abort: null,
+  scans: 0, // counts scans, so a cancelled one can tell it is no longer wanted
+  revision: 0, // counts boards, so a late answer for an older board is dropped
+  photoUrl: "",
   playing: 0,
   selected: -1,
 };
@@ -193,6 +196,7 @@ const MESSAGES = {
 };
 
 function renderCard(step, model) {
+  if (state.status === "wait") return; // the card stays until the answer is in
   let key;
   let html;
   const chip = (level, text) => `<div class="chip" data-level="${level}"><i></i>${text}</div>`;
@@ -314,11 +318,14 @@ function celebrate(lastStep) {
 }
 
 async function fixMistakes() {
+  const revision = state.revision;
   const wrong = state.mistakes.map(([r, c]) => r * 9 + c);
   for (const i of wrong) cells[i].classList.add("vanish");
   await sleep(reducedMotion ? 0 : 450);
+  if (revision !== state.revision) return;
   state.filled = [...state.filled].map((digit, i) => (wrong.includes(i) ? "." : digit)).join("");
   state.mistakes = [];
+  state.conflicts = [];
   state.status = "ok";
   paint();
 }
@@ -328,6 +335,7 @@ async function fixMistakes() {
 function load(analysis) {
   stop();
   closeNumpad();
+  state.revision++;
   Object.assign(state, {
     given: analysis.given,
     filled: analysis.filled,
@@ -360,9 +368,16 @@ function go(stage) {
 
 async function scan(source, fresh = false) {
   stop();
-  state.source = source;
-  const url = source.example ? source.example.image : URL.createObjectURL(source.blob);
-  for (const id of ["#shot", "#thumb-img", "#lightbox-img"]) $(id).src = url;
+  state.abort?.abort();
+  state.revision++;
+  const scanId = ++state.scans;
+  const current = () => scanId === state.scans;
+  if (source !== state.source) {
+    if (state.photoUrl.startsWith("blob:")) URL.revokeObjectURL(state.photoUrl);
+    state.photoUrl = source.example ? source.example.image : URL.createObjectURL(source.blob);
+    state.source = source;
+  }
+  for (const id of ["#shot", "#thumb-img", "#lightbox-img"]) $(id).src = state.photoUrl;
   await go("scan");
   for (const image of document.querySelectorAll(".polaroid img")) image.style.viewTransitionName = "";
 
@@ -383,6 +398,7 @@ async function scan(source, fresh = false) {
     });
     const [response] = await Promise.all([request, sleep(900)]);
     const analysis = await response.json();
+    if (!current()) return;
     if (!response.ok) throw new Error(analysis.error);
     load(analysis);
     await go("board");
@@ -390,6 +406,7 @@ async function scan(source, fresh = false) {
     grid.classList.add("deal");
     setTimeout(() => grid.classList.remove("deal"), 1400);
   } catch (failure) {
+    if (!current()) return;
     if (failure.name !== "AbortError") toast(failure.message || "Something went wrong");
     await go("home");
   } finally {
@@ -400,6 +417,8 @@ async function scan(source, fresh = false) {
 function home() {
   stop();
   closeNumpad();
+  state.scans++;
+  state.revision++;
   state.abort?.abort();
   go("home");
 }
@@ -450,9 +469,21 @@ function closeNumpad() {
 }
 
 async function edit(i, digit) {
-  closeNumpad();
   const replace = (text, char) => text.slice(0, i) + char + text.slice(i + 1);
-  const body = { given: replace(state.given, digit || "."), filled: replace(state.filled, ".") };
+  // Show the correction at once, so that the next one builds on it.
+  Object.assign(state, {
+    given: replace(state.given, digit || "."),
+    filled: replace(state.filled, "."),
+    status: "wait",
+    steps: [],
+    mistakes: [],
+    conflicts: [],
+    index: 0,
+  });
+  const revision = ++state.revision;
+  const body = { given: state.given, filled: state.filled };
+  stop();
+  closeNumpad();
   try {
     const response = await fetch("/api/solve", {
       method: "POST",
@@ -460,10 +491,11 @@ async function edit(i, digit) {
       body: JSON.stringify(body),
     });
     const analysis = await response.json();
+    if (revision !== state.revision) return;
     if (!response.ok) throw new Error(analysis.error);
     load(analysis);
   } catch (failure) {
-    toast(failure.message || "Something went wrong");
+    if (revision === state.revision) toast(failure.message || "Something went wrong");
   }
 }
 
@@ -493,7 +525,8 @@ function closeCamera() {
 }
 
 async function takePhoto() {
-  if (!video.videoWidth) return;
+  if (!video.videoWidth || $("#shutter").disabled) return;
+  $("#shutter").disabled = true;
   // The viewfinder shows the middle square of the picture: keep that part.
   const side = Math.min(video.videoWidth, video.videoHeight);
   const canvas = document.createElement("canvas");
@@ -515,6 +548,8 @@ async function takePhoto() {
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
   await sleep(reducedMotion ? 0 : 260);
   $(".flash").classList.remove("fire");
+  $("#shutter").disabled = false;
+  if (!camera.open) return; // cancelled while the photo was made
   closeCamera();
   scan({ blob });
 }
